@@ -34,3 +34,5 @@ to 0.2.1 were published as `seneca-beanstalk-transport`.
 * Documentation reorganized into tutorials, how-to guides, reference and
   explanation under `docs/`, and updated for this release.
 * The repository has an `.nvmrc` that selects Node.js 24.
+* The tests use `node:assert/strict` instead of `node:assert`. Every
+  check passes unchanged.
