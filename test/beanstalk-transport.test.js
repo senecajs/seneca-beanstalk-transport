@@ -6,7 +6,7 @@
 // same test names and assertions.
 
 const { describe, it } = require('node:test')
-const assert = require('node:assert')
+const assert = require('node:assert/strict')
 
 const Seneca = require('seneca')
 
