@@ -4,9 +4,9 @@
 # @seneca/beanstalk-transport
 
 A Seneca transport that carries messages between services through
-[beanstalkd](https://beanstalkd.github.io/) work queues, using the
-[fivebeans](https://github.com/ceejbot/fivebeans) client. It works with
-Seneca 4 (tested with 4.0.0) on Node 24 or later. From version 0.3.0 the
+[beanstalkd](https://beanstalkd.github.io/) work queues, with its own
+small beanstalkd client. It works with Seneca 4 (tested with 4.0.0) on
+Node 24 or later. From version 0.3.0 the
 package is published on npm as `@seneca/beanstalk-transport`; versions up
 to 0.2.1 were published as `seneca-beanstalk-transport` and support
 Seneca 3.

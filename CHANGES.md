@@ -24,8 +24,20 @@ to 0.2.1 were published as `seneca-beanstalk-transport`.
 * `seneca.util.deep` replaces `seneca.util.deepextend`, so Seneca 4 no
   longer warns with `SENECA_DEP_UTIL_DEEPEXTEND` (D2).
 * Removed the `lodash` dependency, an exact pin of 4.15.0, a release with
-  known prototype pollution advisories. `fivebeans` 1.5.0 still depends
-  on `lodash` `~4.15.0`.
+  known prototype pollution advisories.
+* Removed the `fivebeans` dependency, which is no longer maintained and
+  brings in versions of `lodash` and `js-yaml` with security advisories.
+  The plugin has its own small beanstalkd client, `lib/client.js`.
+* A job that is not a Seneca message no longer stops the service. The
+  service ended with an uncaught error, and beanstalkd gave the same job
+  to the next one. Such a job is now logged and deleted. A request job
+  that needs no reply is deleted as well.
+* A reply for a client that is gone no longer blocks the replies for other
+  clients. A client released such a reply and got it back at once, over
+  and over, at full CPU load, while later replies waited until their calls
+  timed out. The reply is now offered less and less often.
+* When beanstalkd cannot be reached, the fatal error has the reason, such
+  as `ECONNREFUSED`. It was `unknown`.
 * Tests moved from lab 11 and `seneca-transport-test` to `node:test`,
   with beanstalkd started by `docker-compose.yml` (`npm run services:up`).
   New tests for concurrent requests and for a remote action error. No

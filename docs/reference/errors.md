@@ -4,8 +4,8 @@ The plugin defines no error codes.
 
 ## Connection and protocol errors
 
-Every fivebeans error (connection refused, `use`, `watch`, `reserve`, `put`,
-`destroy`, `release` failures) goes to a handler made by
+Every connection error (such as `ECONNREFUSED`) and every error reply to a
+beanstalkd command (such as `NOT_FOUND`) goes to a handler made by
 `make_error_handler` in `lib/index.js`:
 
 * if the connection has been closed by `seneca.close()`, the error is logged
@@ -15,6 +15,14 @@ Every fivebeans error (connection refused, `use`, `watch`, `reserve`, `put`,
 
 So an unreachable beanstalkd stops the process. Start beanstalkd before the
 service.
+
+An error reply is an `Error` with the reply as its message, for example
+`beanstalkd: NOT_FOUND`, and the first word of the reply as its `code`.
+
+## Unreadable jobs
+
+A request job that is not a Seneca message is logged as a warning and
+deleted. It does not stop the service.
 
 ## Missing @seneca/transport
 
