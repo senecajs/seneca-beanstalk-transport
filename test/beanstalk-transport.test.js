@@ -7,6 +7,8 @@
 
 const { describe, it } = require('node:test')
 const assert = require('node:assert/strict')
+const { spawnSync } = require('node:child_process')
+const net = require('node:net')
 
 const Seneca = require('seneca')
 
@@ -57,6 +59,36 @@ function close_all (client, service, fin) {
     if (err) return fin(err)
     service.close(fin)
   })
+}
+
+const ready = (seneca) => new Promise((resolve) => seneca.ready(resolve))
+const close = (seneca) => new Promise((resolve) => seneca.close(resolve))
+const act = (seneca, msg) => new Promise((resolve, reject) =>
+  seneca.act(msg, (err, out) => err ? reject(err) : resolve(out)))
+
+// Send commands to beanstalkd without the plugin, and return its replies.
+function beanstalkd (text) {
+  return new Promise((resolve, reject) => {
+    let replies = ''
+    const stream = net.connect(PORT, HOST)
+    stream.on('error', reject)
+    stream.on('data', (data) => { replies += data })
+    stream.on('close', () => resolve(replies))
+    stream.end(text)
+  })
+}
+
+async function put (tube, body) {
+  const length = Buffer.byteLength(body)
+  const replies = await beanstalkd(
+    `use ${tube}\r\nput 100 0 111 ${length}\r\n${body}\r\n`)
+  assert.match(replies, /INSERTED/)
+}
+
+async function count_jobs (tube) {
+  const replies = await beanstalkd(`stats-tube ${tube}\r\n`)
+  return [...replies.matchAll(/current-jobs-(?:ready|reserved|delayed): (\d+)/g)]
+    .reduce((sum, match) => sum + Number(match[1]), 0)
 }
 
 describe('beanstalk-transport', function () {
@@ -163,5 +195,81 @@ describe('beanstalk-transport', function () {
         })
       })
     })
+  })
+
+  it('unreadable-jobs', { timeout: 11111 }, async function () {
+    // The pin gives this test tubes of its own.
+    const opts = { type: 'beanstalk', host: HOST, port: PORT, pin: 'unreadable:1' }
+    const topic = 'seneca_unreadable_1_'
+    const service = make_seneca()
+      .add('unreadable:1', (msg, reply) => reply({ x: msg.x }))
+      .listen(opts)
+    await ready(service)
+
+    await put(topic + '_act', '{not json')
+    await put(topic + '_act', 'null')
+    await put(topic + '_act', '{}')
+
+    const client = make_seneca().client(opts)
+    await ready(client)
+    assert.deepEqual(await act(client, 'unreadable:1,x:2'), { x: 2 })
+    assert.deepEqual(await act(client, 'unreadable:1,x:3'), { x: 3 })
+
+    assert.equal(await count_jobs(topic + '_act'), 0)
+    assert.equal(await count_jobs(topic + '_res'), 0)
+
+    await close(client)
+    await close(service)
+  })
+
+  it('client-gone', { timeout: 22222 }, async function () {
+    const opts = { type: 'beanstalk', host: HOST, port: PORT, pin: 'gone:1' }
+    const service = make_seneca()
+      .add('gone:1', (msg, reply) => setTimeout(reply, msg.wait, { x: msg.x }))
+      .listen(opts)
+    await ready(service)
+
+    // These clients close before their replies arrive.
+    for (let i = 0; i < 3; i++) {
+      const gone = make_seneca().client(opts)
+      await ready(gone)
+      gone.act('gone:1', { wait: 200, x: 'gone' })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      await close(gone)
+    }
+    while (await count_jobs('seneca_gone_1__res') < 3) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+
+    const first = make_seneca().client(opts)
+    const second = make_seneca().client(opts)
+    await ready(first)
+    await ready(second)
+    for (let x = 0; x < 5; x++) {
+      const outs = await Promise.all([
+        act(first, { gone: 1, wait: 0, x: 'first' + x }),
+        act(second, { gone: 1, wait: 0, x: 'second' + x }),
+      ])
+      assert.deepEqual(outs, [{ x: 'first' + x }, { x: 'second' + x }])
+    }
+
+    await close(first)
+    await close(second)
+    await close(service)
+    await beanstalkd('watch seneca_gone_1__res\r\n' +
+      'reserve-with-timeout 0\r\n'.repeat(3))
+  })
+
+  it('refused', { timeout: 11111 }, function () {
+    const script = `
+      require('seneca')()
+        .use('@seneca/transport')
+        .use(require(${JSON.stringify(require.resolve('..'))}))
+        .listen({ type: 'beanstalk', host: '127.0.0.1', port: 1 })`
+    const run = spawnSync(process.execPath, ['-e', script], {
+      cwd: __dirname, encoding: 'utf8', timeout: 9999,
+    })
+    assert.equal(run.status, 1)
+    assert.match(run.stdout + run.stderr, /connect ECONNREFUSED 127.0.0.1:1/)
   })
 })

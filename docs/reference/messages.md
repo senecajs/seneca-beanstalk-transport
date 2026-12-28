@@ -12,7 +12,8 @@ Called by `seneca.listen({ type: 'beanstalk', ... })`.
 * For each topic (one per pin, or `any`) it opens two connections: one
   watches `<topic>_act` and reserves request jobs, one uses `<topic>_res`
   for replies. Each request is handled with Seneca, the reply is put on
-  `<topic>_res`, then the request job is deleted.
+  `<topic>_res`, then the request job is deleted. A job that is not a
+  Seneca message is deleted too.
 * Reply: replies immediately, before the connections are established.
 
 ## role:transport,hook:client,type:beanstalk
@@ -22,7 +23,12 @@ Called by `seneca.client({ type: 'beanstalk', ... })`.
 * Parameters: as for listen.
 * For each topic it opens a connection that uses `<topic>_act` to put
   requests and one that watches `<topic>_res`. A reply that belongs to this
-  client is deleted; one that does not is released back to the tube.
+  client is deleted; one that does not is released back to the tube for the
+  client that it belongs to. A reply that was released 10 times for each
+  connection that watches the tube is taken to belong to a client that is
+  gone. It stays in the tube, but it is then released with a delay that
+  grows from 1 second to 1 minute, so that it does not hold up other
+  replies.
 * Reply: the send function, once the request connection has selected its
   tube.
 

@@ -25,20 +25,21 @@ be given on the call.
 
 ## beanstalk.host
 
-Passed to `new fivebeans.client(host, port)`.
+The host name or address of beanstalkd.
 
 ## beanstalk.port
 
-Passed to `new fivebeans.client(host, port)`. The local test setup uses 11400.
+The port of beanstalkd. The local test setup uses 11400.
 
 ## beanstalk.priority
 
-Priority argument of fivebeans `put` (requests and replies) and `release`
+Priority argument of the beanstalkd commands `put` (requests and replies) and `release`
 (client side, for replies it could not match).
 
 ## beanstalk.delay
 
-Delay argument of `put` and `release`.
+Delay argument of `put` and `release`. A reply for a client that is gone is
+released with a longer delay, see [Messages](messages.md).
 
 ## beanstalk.alivetime
 

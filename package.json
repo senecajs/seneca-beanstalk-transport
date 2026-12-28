@@ -23,7 +23,6 @@
   "author": "Richard Rodger (http://richardrodger.com)",
   "license": "MIT",
   "dependencies": {
-    "fivebeans": "~1.5.0",
     "nid": "~0.3.2"
   },
   "devDependencies": {

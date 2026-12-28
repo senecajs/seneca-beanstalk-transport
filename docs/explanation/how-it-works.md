@@ -4,7 +4,7 @@
 
 beanstalkd connections either `use` one tube (to put jobs) or `watch` tubes
 (to reserve jobs), and a blocking `reserve` occupies the connection. So the
-plugin opens two fivebeans connections per topic on each side: one for
+plugin opens two connections per topic on each side: one for
 outgoing jobs and one for incoming jobs.
 
 ```
@@ -20,7 +20,9 @@ reserve <------------  <topic>_res  <-----------  put reply, delete request
 2. The listener reserves it, runs the action and puts the reply on
    `<topic>_res`, then deletes the request.
 3. The client reserves replies. `@seneca/transport` matches the reply to a
-   pending call; a reply for another client is released back to the tube.
+   pending call; a reply for another client is released back to the tube. If
+   that client is gone, the reply is offered less and less often, at least
+   once a minute.
 
 Because requests are jobs, they wait in the tube until a listener reserves
 them; the caller still sees Seneca's action timeout if no reply arrives.
